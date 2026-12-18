@@ -2513,6 +2513,373 @@ export default function App() {
               )}
             </div>
           )}
+
+          {/* ================= TAB: DESAFIOS ================= */}
+          {activeTab === 'desafios' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Desafios do Grupo</h2>
+                  <p className="text-sm text-slate-400">
+                    {isUserAdmin
+                      ? 'Crie desafios oficiais e aprove sugestões enviadas pelos membros.'
+                      : 'Acompanhe os desafios oficiais ou envie uma sugestão para aprovação do Admin.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateChallenge}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center gap-2 w-fit"
+                >
+                  <Plus className="w-4 h-4" />
+                  {isUserAdmin ? 'Criar Desafio' : 'Sugerir Desafio'}
+                </button>
+              </div>
+
+              {isUserAdmin && challenges.some((c) => c.status === 'pending') && (
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-amber-300 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4" /> Desafios Aguardando Aprovação
+                  </h3>
+                  <div className="space-y-2">
+                    {challenges
+                      .filter((c) => c.status === 'pending')
+                      .map((ch) => (
+                        <div
+                          key={ch.id}
+                          className="flex flex-wrap items-center justify-between gap-3 bg-[#0B0F19] border border-[#1E293B] rounded-xl p-3"
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-white">{ch.title}</p>
+                            <p className="text-xs text-slate-400">
+                              Meta: {ch.goal} ({ch.type}) • Enviado por: {ch.createdBy || 'Membro'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => approveChallenge(ch.id)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                            >
+                              Aprovar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteChallenge(ch.id)}
+                              className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-semibold"
+                            >
+                              Recusar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {challenges
+                  .filter((c) => c.status !== 'pending' || isUserAdmin)
+                  .map((ch) => {
+                    const pct = Math.min(100, Math.round(((ch.current || 0) / Math.max(1, ch.goal || 1)) * 100));
+                    const step = ch.type === 'horas' ? 0.5 : 10;
+                    return (
+                      <div key={ch.id} className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 flex flex-col justify-between gap-4">
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                                {ch.type === 'horas' ? 'Horas Líquidas' : ch.type === 'simulado' ? 'Simulado' : 'Questões'}
+                              </span>
+                              {ch.status === 'pending' && (
+                                <span className="ml-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                  Pendente
+                                </span>
+                              )}
+                              <h3 className="font-bold text-white text-base mt-2">{ch.title}</h3>
+                            </div>
+                            {isUserAdmin && (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditChallenge(ch)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B]"
+                                  title="Editar desafio"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteChallenge(ch.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10"
+                                  title="Excluir desafio"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {ch.description && <p className="text-xs text-slate-400">{ch.description}</p>}
+                        </div>
+
+                        <div className="space-y-3">
+                          <div>
+                            <div className="flex items-center justify-between text-xs mb-1.5">
+                              <span className="text-slate-300 font-semibold">
+                                {ch.current || 0} / {ch.goal}
+                              </span>
+                              <span className="text-emerald-400 font-bold">{pct}%</span>
+                            </div>
+                            <div className="h-2 bg-[#0B0F19] rounded-full overflow-hidden">
+                              <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-slate-500">Prazo: {ch.deadline || 'Sem prazo'}</span>
+                            <button
+                              type="button"
+                              onClick={() => incrementChallenge(ch.id, step)}
+                              className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-xs font-semibold"
+                            >
+                              +{step}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB: SIMULADOS ================= */}
+          {activeTab === 'simulados' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Simulados</h2>
+                  <p className="text-sm text-slate-400">
+                    Cadastre simulados por banca (Certo/Errado ou Múltipla Escolha), registre sua nota líquida e divulgue no ranking.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateSimulado}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center gap-2 w-fit"
+                >
+                  <Plus className="w-4 h-4" /> Novo Simulado
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {simulados.map((sim) => {
+                  const scoresForSim = simuladoScores
+                    .filter((sc) => sc.simuladoId === sim.id)
+                    .sort((a, b) => (b.netScore || 0) - (a.netScore || 0));
+                  const myScore = scoresForSim.find((sc) => user && sc.userId === user.uid);
+                  const myRank = myScore ? scoresForSim.findIndex((sc) => sc.id === myScore.id) + 1 : null;
+
+                  return (
+                    <div key={sim.id} className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                              {sim.board || 'Cebraspe'}
+                            </span>
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1E293B] text-slate-300">
+                              {sim.method === 'multipla' ? 'Múltipla Escolha' : 'Certo / Errado'}
+                            </span>
+                          </div>
+                          <h3 className="text-lg font-bold text-white mt-2">{sim.name}</h3>
+                          <p className="text-xs text-slate-400">
+                            {sim.totalQuestions || 120} questões • Data: {sim.date || '—'}
+                          </p>
+                        </div>
+                        {isUserAdmin && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditSimulado(sim)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B]"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteSimulado(sim.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {myScore && (
+                        <div className="bg-[#0B0F19] border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between text-xs">
+                          <div>
+                            <p className="text-slate-400">Sua nota líquida</p>
+                            <p className="text-base font-bold text-emerald-400">{myScore.netScore} pts</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-slate-400">Posição no simulado</p>
+                            <p className="text-base font-bold text-white">#{myRank} de {scoresForSim.length}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScoreModalSimulado(sim);
+                            setScoreForm({
+                              correct: myScore ? String(myScore.correct) : '',
+                              wrong: myScore ? String(myScore.wrong) : '',
+                              blank: myScore ? String(myScore.blank) : ''
+                            });
+                          }}
+                          className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
+                        >
+                          {myScore ? 'Atualizar Minha Nota' : 'Registrar Minha Nota'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRankingSimuladoId(sim.id);
+                            setRankingSubTab('simulado');
+                            setActiveTab('ranking');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+                        >
+                          Ver Ranking do Simulado
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB: RANKING ================= */}
+          {activeTab === 'ranking' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Ranking do Grupo</h2>
+                  <p className="text-sm text-slate-400">Compare horas líquidas, questões resolvidas e desempenho nos simulados.</p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 bg-[#111827] border border-[#1E293B] p-1.5 rounded-xl w-fit">
+                  {[
+                    { id: 'horas', label: 'Horas Líquidas' },
+                    { id: 'questoes', label: 'Questões' },
+                    { id: 'simulado', label: 'Simulados' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setRankingSubTab(tab.id)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        rankingSubTab === tab.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {rankingSubTab === 'simulado' ? (
+                <div className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                      <Medal className="w-4 h-4 text-amber-400" /> Ranking por Simulado
+                    </h3>
+                    <select
+                      value={selectedRankingSimuladoId}
+                      onChange={(e) => setSelectedRankingSimuladoId(e.target.value)}
+                      className="bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      {simulados.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    {simuladoScores
+                      .filter((sc) => sc.simuladoId === selectedRankingSimuladoId && sc.sharedInRanking !== false)
+                      .sort((a, b) => (b.netScore || 0) - (a.netScore || 0))
+                      .map((sc, idx) => (
+                        <div
+                          key={sc.id}
+                          className="flex items-center justify-between bg-[#0B0F19] border border-[#1E293B] rounded-xl px-4 py-3"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="w-7 h-7 rounded-full bg-amber-500/15 text-amber-400 font-bold text-xs flex items-center justify-center">
+                              #{idx + 1}
+                            </span>
+                            <div>
+                              <p className="text-sm font-semibold text-white">{sc.userName}</p>
+                              <p className="text-[11px] text-slate-400">
+                                {sc.correct} certas • {sc.wrong} erradas • {sc.blank} em branco
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-base font-bold text-emerald-400">{sc.netScore} pts</span>
+                        </div>
+                      ))}
+                    {simuladoScores.filter((sc) => sc.simuladoId === selectedRankingSimuladoId && sc.sharedInRanking !== false).length === 0 && (
+                      <p className="text-xs text-slate-400 text-center py-6">
+                        Nenhuma nota divulgada neste simulado ainda.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-3">
+                  {[...combinedRanking]
+                    .sort((a, b) =>
+                      rankingSubTab === 'questoes' ? (b.questions || 0) - (a.questions || 0) : (b.hours || 0) - (a.hours || 0)
+                    )
+                    .map((entry, idx) => (
+                      <div
+                        key={entry.id}
+                        className={`flex items-center justify-between rounded-xl px-4 py-3 border ${
+                          entry.isCurrentUser
+                            ? 'bg-blue-600/10 border-blue-500/40'
+                            : 'bg-[#0B0F19] border-[#1E293B]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-7 h-7 rounded-full bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center">
+                            #{idx + 1}
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-white">
+                              {entry.name} {entry.isCurrentUser && <span className="text-[10px] text-blue-400">(Você)</span>}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {entry.questions || 0} questões • {entry.accuracy || 0}% acerto • {entry.streak || 0}d sequência
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-base font-bold text-emerald-400">
+                            {rankingSubTab === 'questoes' ? `${entry.questions || 0} q` : `${entry.hours || 0}h`}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
 
@@ -2912,10 +3279,14 @@ export default function App() {
                           <input
                             type="number"
                             min="0"
-                            max="100"
-                            value={autoCycleQuestions[sub.id] ?? 10}
-                            onChange={(e) => setAutoCycleQuestions((prev) => ({ ...prev, [sub.id]: Number(e.target.value) }))}
-                            className="w-14 bg-[#111827] border border-[#1E293B] rounded-lg px-2 py-1 text-xs text-white text-center"
+                            value={autoCycleQuestions[sub.id] ?? 0}
+                            onChange={(e) =>
+                              setAutoCycleQuestions((prev) => ({
+                                ...prev,
+                                [sub.id]: Math.max(0, Number(e.target.value) || 0)
+                              }))
+                            }
+                            className="w-16 bg-[#111827] border border-[#1E293B] rounded-lg px-2 py-1 text-xs text-white"
                           />
                         </div>
                       </div>
@@ -2931,24 +3302,27 @@ export default function App() {
                       key={sub.id}
                       className="flex flex-wrap items-center justify-between gap-3 bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3.5 py-2.5"
                     >
-                      <span className="text-sm font-medium text-white truncate">{sub.name}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sub.color }} />
+                        <span className="text-sm font-medium text-white truncate">{sub.name}</span>
+                      </div>
                       <div className="flex items-center gap-1.5">
                         {[
                           { id: 'iniciante', label: 'Iniciante' },
                           { id: 'intermediario', label: 'Intermediário' },
                           { id: 'dominando', label: 'Dominando' }
-                        ].map((lv) => (
+                        ].map((lvl) => (
                           <button
-                            key={lv.id}
+                            key={lvl.id}
                             type="button"
-                            onClick={() => setAutoCycleLevels((prev) => ({ ...prev, [sub.id]: lv.id }))}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                              (autoCycleLevels[sub.id] || 'intermediario') === lv.id
-                                ? 'bg-emerald-600/20 border-emerald-500 text-emerald-400'
+                            onClick={() => setAutoCycleLevels((prev) => ({ ...prev, [sub.id]: lvl.id }))}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
+                              (autoCycleLevels[sub.id] || 'intermediario') === lvl.id
+                                ? 'bg-emerald-600 border-emerald-500 text-white'
                                 : 'bg-[#111827] border-[#1E293B] text-slate-400'
                             }`}
                           >
-                            {lv.label}
+                            {lvl.label}
                           </button>
                         ))}
                       </div>
@@ -2958,23 +3332,121 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex justify-between gap-2 pt-2 border-t border-[#1E293B]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#1E293B]">
+              <div className="flex gap-2">
+                {autoCycleStep !== 'banca' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order = ['banca', 'metodo', 'pesos', 'nivel'];
+                      const idx = order.indexOf(autoCycleStep);
+                      if (idx > 0) setAutoCycleStep(order[idx - 1]);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#1E293B] text-slate-200 text-sm font-semibold"
+                  >
+                    Voltar
+                  </button>
+                )}
+                {autoCycleStep !== 'nivel' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order = ['banca', 'metodo', 'pesos', 'nivel'];
+                      const idx = order.indexOf(autoCycleStep);
+                      if (idx < order.length - 1) setAutoCycleStep(order[idx + 1]);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold"
+                  >
+                    Próximo
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAutoCycleModal(false)}
+                  className="px-4 py-2 rounded-xl bg-[#1E293B] text-slate-300 text-sm"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGenerateAutoCycle}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+                >
+                  Gerar Ciclo Agora
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Registrar Nota do Simulado */}
+      {scoreModalSimulado && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 w-full max-w-md space-y-4">
+            <div>
+              <h3 className="text-lg font-bold text-white">Registrar Nota — {scoreModalSimulado.name}</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {scoreModalSimulado.method === 'multipla'
+                  ? 'Múltipla Escolha: nota = acertos.'
+                  : 'Certo/Errado: nota líquida = acertos - erradas.'}
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">Certas</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={scoreForm.correct}
+                  onChange={(e) => setScoreForm({ ...scoreForm, correct: e.target.value })}
+                  className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">Erradas</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={scoreForm.wrong}
+                  onChange={(e) => setScoreForm({ ...scoreForm, wrong: e.target.value })}
+                  className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">Em branco</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={scoreForm.blank}
+                  onChange={(e) => setScoreForm({ ...scoreForm, blank: e.target.value })}
+                  className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setAutoCycleModal(false)}
+                type="button"
+                onClick={() => setScoreModalSimulado(null)}
                 className="px-4 py-2 rounded-xl bg-[#1E293B] text-slate-300 text-sm"
               >
                 Cancelar
               </button>
               <button
-                onClick={handleGenerateAutoCycle}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg shadow-emerald-600/20"
+                type="button"
+                onClick={handleSaveSimuladoScore}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
               >
-                Gerar Meu Ciclo
+                Salvar e Divulgar
               </button>
             </div>
           </div>
         </div>
       )}
+
       {/* Modal: Novo Simulado */}
       {simuladoModal && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">

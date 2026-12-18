@@ -860,11 +860,16 @@ export default function App() {
       setIsUnlocked(true);
       setShowAuthModal(false);
       notify(`Conectado com Google como ${cred.user.displayName || cred.user.email}!`);
-    } catch (err) {
-      console.warn('Google Auth bloqueado neste ambiente de preview:', err?.code || err?.message);
-      setAuthError(
-        'O login com Google funciona no site publicado (Vercel/Netlify). Aqui no Preview, use "Entrar Direto (Admin)" ou "Cadastre-se" com e-mail e senha.'
-      );
+  } catch (err: any) {
+      const code = err?.code || 'unknown';
+      const message = err?.message || 'Erro desconhecido ao autenticar com o Google.';
+      console.error('Google Auth error:', code, message, err);
+
+      if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user') {
+        setAuthError('O pop-up do Google foi bloqueado ou fechado. Permita pop-ups no navegador e tente novamente.');
+      } else {
+        setAuthError(`Falha no login com Google (${code}): ${message}`);
+      }
     }
   };
 

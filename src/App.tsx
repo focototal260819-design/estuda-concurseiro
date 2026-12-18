@@ -451,6 +451,8 @@ export default function App() {
   const [statsPeriod, setStatsPeriod] = useState('semana'); // 'dia' | 'semana' | 'mes' | 'ano'
   const [autoCycleStep, setAutoCycleStep] = useState('banca'); // 'banca' | 'metodo' | 'pesos' | 'nivel'
   const [selectedBoardName, setSelectedBoardName] = useState('Cebraspe');
+  const [editalSearch, setEditalSearch] = useState('');
+  const [resetEmailSent, setResetEmailSent] = useState(false);
   const navItems = [
     { id: 'inicio', label: 'Início', icon: Home },
     { id: 'estudar', label: 'Estudar', icon: Timer },
@@ -1742,7 +1744,7 @@ export default function App() {
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0 pb-24 md:pb-8">
+      <main className="flex-1 min-w-0 w-full pb-24 md:pb-8">
         {/* MOBILE HEADER */}
         <header className="md:hidden sticky top-0 z-30 bg-[#0E1420]/95 backdrop-blur border-b border-[#1E293B] px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -1760,7 +1762,7 @@ export default function App() {
           </button>
         </header>
 
-        <div className="w-full p-4 sm:p-6 lg:p-8">
+        <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {/* ================= TAB: INÍCIO (DASHBOARD) ================= */}
           {activeTab === 'inicio' && (
             <div className="space-y-6">
@@ -1969,6 +1971,159 @@ export default function App() {
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB: EDITAL VERTICALIZADO ================= */}
+          {activeTab === 'edital' && (
+            <div className="space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Edital Verticalizado</h2>
+                  <p className="text-sm text-slate-400">
+                    Adicione matérias e tópicos manualmente ou envie um PDF / texto para a IA organizar.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowEditalAIModal(true)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-600/20"
+                  >
+                    <FileText className="w-4 h-4" /> Importar / IA (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewSubjectModal(true)}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" /> Nova Disciplina
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Buscar disciplina ou tópico no edital..."
+                  value={editalSearch}
+                  onChange={(e) => setEditalSearch(e.target.value)}
+                  className="w-full bg-[#131B2B] border border-[#1E293B] rounded-xl pl-10 pr-4 py-2.5 text-sm text-white outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="space-y-3">
+                {subjects
+                  .filter((sub) => {
+                    const q = editalSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      sub.name.toLowerCase().includes(q) ||
+                      sub.topics.some((t) => t.title.toLowerCase().includes(q))
+                    );
+                  })
+                  .map((sub) => {
+                    const isOpen = !!expandedSubjects[sub.id] || !!editalSearch.trim();
+                    const totalTopics = sub.topics.length;
+                    const doneTopics = sub.topics.filter((t) => t.theory && t.review).length;
+                    const pct = totalTopics > 0 ? Math.round((doneTopics / totalTopics) * 100) : 0;
+
+                    return (
+                      <div key={sub.id} className="bg-[#131B2B] border border-[#1E293B] rounded-2xl overflow-hidden">
+                        <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSubjects((prev) => ({ ...prev, [sub.id]: !prev[sub.id] }))}
+                            className="flex items-center gap-3 text-left flex-1 min-w-0"
+                          >
+                            <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: sub.color }} />
+                            <div className="min-w-0">
+                              <h3 className="font-bold text-white text-sm sm:text-base truncate">{sub.name}</h3>
+                              <p className="text-xs text-slate-400">
+                                {doneTopics}/{totalTopics} tópicos concluídos ({pct}%)
+                              </p>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-2 self-end sm:self-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNewTopicModal(sub.id);
+                                setNewTopicTitle('');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#1E293B] hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Tópico
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedSubjects((prev) => ({ ...prev, [sub.id]: !prev[sub.id] }))}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+                            >
+                              {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        {isOpen && (
+                          <div className="px-4 pb-4 space-y-2 border-t border-[#1E293B]/70 pt-3">
+                            {sub.topics.map((topic) => (
+                              <div
+                                key={topic.id}
+                                className="bg-[#0B0F19] border border-[#1E293B] rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                              >
+                                <p className="text-xs sm:text-sm text-slate-200 font-medium">{topic.title}</p>
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  {[
+                                    { field: 'theory', label: 'Teoria' },
+                                    { field: 'review', label: 'Revisão' },
+                                    { field: 'anki', label: 'Anki' }
+                                  ].map((chk) => (
+                                    <button
+                                      key={chk.field}
+                                      type="button"
+                                      onClick={() => toggleTopicCheck(sub.id, topic.id, chk.field)}
+                                      className={`px-2.5 py-1 rounded-lg border font-semibold ${
+                                        topic[chk.field]
+                                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                                          : 'bg-[#131B2B] border-[#1E293B] text-slate-400'
+                                      }`}
+                                    >
+                                      {chk.label}
+                                    </button>
+                                  ))}
+                                  <div className="flex items-center gap-1 bg-[#131B2B] border border-[#1E293B] rounded-lg px-2 py-1">
+                                    <span className="text-slate-400">Q:</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateTopicCounter(sub.id, topic.id, 'questions', -5)}
+                                      className="px-1 text-slate-400 hover:text-white"
+                                    >
+                                      -
+                                    </button>
+                                    <span className="font-bold text-white">{topic.questions || 0}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateTopicCounter(sub.id, topic.id, 'questions', 5)}
+                                      className="px-1 text-emerald-400 hover:text-emerald-300"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                            {sub.topics.length === 0 && (
+                              <p className="text-xs text-slate-500 py-2">Nenhum tópico cadastrado ainda.</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           )}
@@ -2188,308 +2343,172 @@ export default function App() {
             </div>
           )}
 
-          {/* ================= TAB: DESAFIOS ================= */}
-          {activeTab === 'desafios' && (
+          {/* ================= TAB: CONFIGURAÇÕES ================= */}
+          {activeTab === 'config' && (
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-white">Desafios do Grupo</h2>
-                  <p className="text-sm text-slate-400">
-                    {isUserAdmin
-                      ? 'Como Administrador, crie desafios oficiais ou aprove as sugestões dos colegas.'
-                      : 'Participe dos desafios ou sugira um novo (ele entra após aprovação do Admin).'}
-                  </p>
-                </div>
-                <button
-                  onClick={openCreateChallenge}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold flex items-center gap-1.5 self-start shadow-lg shadow-emerald-600/20"
-                >
-                  <Plus className="w-4 h-4" />
-                  {isUserAdmin ? 'Criar Desafio Oficial' : 'Sugerir Desafio'}
-                </button>
+              <div>
+                <h2 className="text-2xl font-bold text-white">Configurações</h2>
+                <p className="text-sm text-slate-400">
+                  Ajuste seu perfil, recuperação/alteração de senha e, se for Admin, controle de membros e senha do grupo.
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {challenges.map((ch) => {
-                  const pct = Math.min(100, Math.round(((ch.current || 0) / Math.max(1, ch.goal || 1)) * 100));
-                  const isPending = ch.status === 'pending';
-                  return (
-                    <div
-                      key={ch.id}
-                      className={`bg-[#131B2B] border rounded-2xl p-5 space-y-4 ${
-                        isPending ? 'border-amber-500/40' : 'border-[#1E293B]'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base font-bold text-white">{ch.title}</h3>
-                            {isPending ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                                Aguardando Aprovação
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
-                                Oficial
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-400">{ch.description}</p>
-                          <p className="text-[11px] text-slate-500">
-                            Meta: {ch.goal} {ch.type === 'horas' ? 'h' : ch.type === 'questoes' ? 'questões' : 'simulado(s)'} • Prazo: {ch.deadline}
-                            {ch.createdBy ? ` • Por: ${ch.createdBy}` : ''}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            onClick={() => openEditChallenge(ch)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B]"
-                            title="Editar"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => deleteChallenge(ch.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10"
-                            title="Excluir"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {!isPending && (
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-slate-400">Progresso</span>
-                            <span className="font-bold text-emerald-400">
-                              {ch.current} / {ch.goal} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="h-2 bg-[#0B0F19] rounded-full overflow-hidden">
-                            <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {isPending && isUserAdmin ? (
-                          <button
-                            onClick={() => approveChallenge(ch.id)}
-                            className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1"
-                          >
-                            <Check className="w-4 h-4" /> Aprovar Desafio
-                          </button>
-                        ) : (
-                          !isPending && (
-                            <>
-                              <button
-                                onClick={() => incrementChallenge(ch.id, ch.type === 'questoes' ? 10 : 1)}
-                                className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
-                              >
-                                + {ch.type === 'questoes' ? '10 Questões' : ch.type === 'horas' ? '1 Hora' : '1 Concluído'}
-                              </button>
-                              <button
-                                onClick={() => incrementChallenge(ch.id, ch.type === 'questoes' ? -10 : -1)}
-                                className="px-3 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-                              >
-                                -
-                              </button>
-                            </>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ================= TAB: SIMULADOS ================= */}
-          {activeTab === 'simulados' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-white">Simulados & Ranking</h2>
-                  <p className="text-sm text-slate-400">
-                    Cadastre simulados (Certo/Errado ou Múltipla Escolha), registre sua nota líquida e divulgue no Ranking.
-                  </p>
-                </div>
-                <button
-                  onClick={openCreateSimulado}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold flex items-center gap-1.5 self-start shadow-lg shadow-emerald-600/20"
-                >
-                  <Plus className="w-4 h-4" /> Novo Simulado
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {simulados.map((sim) => {
-                  const isCE = sim.method === 'cebraspe' || (sim.board || '').toLowerCase().includes('cebraspe');
-                  const scores = simuladoScores
-                    .filter((sc) => sc.simuladoId === sim.id)
-                    .sort((a, b) => (b.netScore || 0) - (a.netScore || 0));
-                  const myBest = scores.find((sc) => sc.userId === (user?.uid || 'me'));
-                  const myRank = myBest ? scores.findIndex((sc) => sc.id === myBest.id) + 1 : null;
-                  return (
-                    <div key={sim.id} className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base font-bold text-white">{sim.name}</h3>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                              {sim.board}
-                            </span>
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
-                              {isCE ? 'Certo / Errado' : 'Múltipla Escolha'}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-400 mt-1">
-                            {sim.totalQuestions} questões • {sim.date}
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => deleteSimulado(sim.id)}
-                          className="text-slate-500 hover:text-red-400 p-1"
-                          title="Excluir simulado"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {myBest && (
-                        <div className="bg-[#0B0F19] border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between">
-                          <div>
-                            <p className="text-xs text-slate-400">Sua Nota Líquida</p>
-                            <p className="text-lg font-bold text-emerald-400">{myBest.netScore} pts</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-xs text-slate-400">Sua Posição</p>
-                            <p className="text-lg font-bold text-amber-400">{myRank}º lugar</p>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          onClick={() => setScoreModalSimulado(sim)}
-                          className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
-                        >
-                          Registrar / Atualizar Nota
-                        </button>
-                        <button
-                          onClick={() => {
-                            setSelectedRankingSimuladoId(sim.id);
-                            setRankingSubTab('simulado');
-                            setActiveTab('ranking');
-                          }}
-                          className="px-4 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-700 text-slate-200 text-xs font-semibold"
-                        >
-                          Ver no Ranking
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ================= TAB: RANKING ================= */}
-          {activeTab === 'ranking' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-white">Ranking do Grupo</h2>
-                  <p className="text-sm text-slate-400">Compare horas líquidas, questões resolvidas e notas nos simulados.</p>
-                </div>
-                <div className="flex gap-1.5 bg-[#111827] border border-[#1E293B] p-1 rounded-xl w-fit">
-                  {[
-                    { id: 'horas', label: 'Horas' },
-                    { id: 'questoes', label: 'Questões' },
-                    { id: 'simulado', label: 'Simulados' }
-                  ].map((rt) => (
-                    <button
-                      key={rt.id}
-                      onClick={() => setRankingSubTab(rt.id)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                        rankingSubTab === rt.id ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {rt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {rankingSubTab === 'simulado' ? (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                {/* Perfil & Conta */}
                 <div className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-4">
-                  <select
-                    value={selectedRankingSimuladoId}
-                    onChange={(e) => setSelectedRankingSimuladoId(e.target.value)}
-                    className="w-full sm:w-80 bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
-                  >
-                    {simulados.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.board})
-                      </option>
-                    ))}
-                  </select>
-                  <div className="space-y-2">
-                    {simuladoScores
-                      .filter((sc) => sc.simuladoId === selectedRankingSimuladoId)
-                      .sort((a, b) => (b.netScore || 0) - (a.netScore || 0))
-                      .map((sc, idx) => (
-                        <div
-                          key={sc.id}
-                          className="flex items-center justify-between bg-[#0B0F19] border border-[#1E293B] rounded-xl p-3.5"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className={`w-6 font-bold text-sm ${idx === 0 ? 'text-amber-400' : 'text-slate-300'}`}>
-                              {idx + 1}º
-                            </span>
-                            <div>
-                              <p className="text-sm font-semibold text-white">{sc.userName}</p>
-                              <p className="text-[11px] text-slate-400">
-                                {sc.correct}C • {sc.wrong}E • {sc.blank}B
-                              </p>
-                            </div>
-                          </div>
-                          <span className="text-base font-bold text-emerald-400">{sc.netScore} pts</span>
-                        </div>
-                      ))}
+                  <h3 className="font-bold text-white text-base flex items-center gap-2">
+                    <User className="w-4 h-4 text-blue-400" /> Perfil e Privacidade
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">Nome de exibição</label>
+                      <input
+                        type="text"
+                        value={profile.displayName}
+                        onChange={(e) => setProfile({ ...profile, displayName: e.target.value })}
+                        className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <label className="flex items-center justify-between bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3.5 py-2.5 text-sm cursor-pointer">
+                      <span className="text-slate-200">Participar do Ranking público do grupo</span>
+                      <input
+                        type="checkbox"
+                        checked={!!profile.showInRanking}
+                        onChange={(e) => setProfile({ ...profile, showInRanking: e.target.checked })}
+                        className="accent-emerald-500 w-4 h-4"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        persistProfile(profile);
+                        syncRanking(profile, sessions);
+                        notify('Configurações do perfil salvas!');
+                      }}
+                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold"
+                    >
+                      Salvar Perfil
+                    </button>
                   </div>
                 </div>
-              ) : (
-                <div className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-2.5">
-                  {[...combinedRanking]
-                    .sort((a, b) =>
-                      rankingSubTab === 'questoes' ? (b.questions || 0) - (a.questions || 0) : (b.hours || 0) - (a.hours || 0)
-                    )
-                    .map((person, idx) => (
+
+                {/* Alterar / Esqueci minha senha */}
+                <div className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-4">
+                  <h3 className="font-bold text-white text-base flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-amber-400" /> Alterar ou Recuperar Senha
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Caso esqueça sua senha de e-mail, envie um link de redefinição para o seu e-mail cadastrado.
+                  </p>
+                  <div className="space-y-3">
+                    <input
+                      type="email"
+                      placeholder={user?.email || 'Digite seu e-mail cadastrado'}
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const targetEmail = (authEmail || user?.email || '').trim();
+                        if (!targetEmail) {
+                          notify('Informe um e-mail para enviar o link de redefinição.', 'info');
+                          return;
+                        }
+                        try {
+                          const { sendPasswordResetEmail } = await import('firebase/auth');
+                          await sendPasswordResetEmail(auth, targetEmail);
+                          setResetEmailSent(true);
+                          notify(`Link de redefinição enviado para ${targetEmail}!`);
+                        } catch (err) {
+                          console.error(err);
+                          notify('Não foi possível enviar o e-mail. Verifique se a conta usa e-mail/senha.', 'info');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold"
+                    >
+                      Enviar Link de Redefinição de Senha
+                    </button>
+                    {resetEmailSent && (
+                      <p className="text-xs text-emerald-400">
+                        E-mail enviado! Confira sua caixa de entrada e spam.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Painel do Admin: Senha do Grupo e Aprovação de Membros */}
+              {isUserAdmin && (
+                <div className="bg-[#131B2B] border border-emerald-500/30 rounded-2xl p-5 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-bold text-white text-base flex items-center gap-2">
+                        <Shield className="w-4 h-4 text-emerald-400" /> Gestão do Grupo (Administrador)
+                      </h3>
+                      <p className="text-xs text-slate-400">
+                        Aprove ou remova membros e atualize a senha de acesso do grupo.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2 max-w-md">
+                    <input
+                      type="text"
+                      value={newGroupPasswordInput}
+                      onChange={(e) => setNewGroupPasswordInput(e.target.value)}
+                      placeholder="Senha do grupo"
+                      className="flex-1 bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleUpdateGroupPassword}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+                    >
+                      Atualizar Senha
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Membros ({membersList.length})
+                    </h4>
+                    {membersList.map((m) => (
                       <div
-                        key={person.id}
-                        className={`p-3.5 rounded-xl border flex items-center justify-between ${
-                          person.isCurrentUser ? 'bg-blue-600/10 border-blue-500/40' : 'bg-[#0B0F19] border-[#1E293B]'
-                        }`}
+                        key={m.id}
+                        className="flex flex-wrap items-center justify-between gap-3 bg-[#0B0F19] border border-[#1E293B] rounded-xl p-3"
                       >
-                        <div className="flex items-center gap-3">
-                          <span className={`w-6 font-bold text-sm ${idx === 0 ? 'text-amber-400' : 'text-slate-300'}`}>
-                            {idx + 1}º
-                          </span>
-                          <div>
-                            <p className="text-sm font-semibold text-white">{person.name}</p>
-                            <p className="text-[11px] text-slate-400">
-                              {person.questions} q • {person.accuracy}% acerto
-                            </p>
-                          </div>
+                        <div>
+                          <p className="text-sm font-semibold text-white">{m.name}</p>
+                          <p className="text-xs text-slate-400">
+                            {m.email} • Papel: {m.role} • Status: {m.status}
+                          </p>
                         </div>
-                        <span className="text-base font-bold text-emerald-400">
-                          {rankingSubTab === 'questoes' ? `${person.questions} q` : `${person.hours}h`}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {m.status !== 'approved' && (
+                            <button
+                              type="button"
+                              onClick={() => handleApproveMember(m.id)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                            >
+                              Aprovar
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRejectMember(m.id)}
+                            className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-semibold"
+                          >
+                            Remover
+                          </button>
+                        </div>
                       </div>
                     ))}
+                    {membersList.length === 0 && (
+                      <p className="text-xs text-slate-500">Nenhum membro registrado ainda.</p>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -3156,6 +3175,130 @@ export default function App() {
               ) : (
                 <span className="text-[11px] text-slate-400">ou cole o texto do edital abaixo</span>
               )}
+            </div>
+
+            <textarea
+              rows={6}
+              placeholder="Cole aqui as matérias e tópicos do edital (ou carregue um PDF acima)..."
+              value={editalTextInput}
+              onChange={(e) => setEditalTextInput(e.target.value)}
+              className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl p-3 text-sm text-white outline-none focus:border-blue-500"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={isAnalyzingEdital}
+                onClick={handleAnalyzeEditalWithAI}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold"
+              >
+                {isAnalyzingEdital ? 'Analisando...' : 'Analisar com IA'}
+              </button>
+
+              {aiEditalResult.length > 0 && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleApplyAIEdital(false)}
+                    className="px-4 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-700 text-white text-sm font-semibold"
+                  >
+                    Adicionar ao Edital
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyAIEdital(true)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+                  >
+                    Adicionar ao Edital e Ciclo
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {aiEditalResult.length > 0 && (
+              <div className="overflow-y-auto max-h-52 space-y-2 border-t border-[#1E293B] pt-3">
+                {aiEditalResult.map((item, idx) => (
+                  <div key={idx} className="bg-[#0B0F19] border border-[#1E293B] rounded-xl p-3">
+                    <p className="text-sm font-bold text-white">{item.subjectName}</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {(item.topics || []).join(' • ') || 'Sem tópicos listados'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Nova Disciplina */}
+      {newSubjectModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 w-full max-w-md space-y-4">
+            <h3 className="text-lg font-bold text-white">Nova Disciplina</h3>
+            <input
+              type="text"
+              placeholder="Ex: Direito Processual Penal"
+              value={newSubjectForm.name}
+              onChange={(e) => setNewSubjectForm({ ...newSubjectForm, name: e.target.value })}
+              className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+            />
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-slate-400">Cor de identificação</span>
+              <input
+                type="color"
+                value={newSubjectForm.color}
+                onChange={(e) => setNewSubjectForm({ ...newSubjectForm, color: e.target.value })}
+                className="w-10 h-8 bg-transparent border-0 cursor-pointer"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setNewSubjectModal(false)}
+                className="px-4 py-2 rounded-xl bg-[#1E293B] text-slate-300 text-sm"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={addSubject}
+                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold"
+              >
+                Criar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Novo Tópico */}
+      {newTopicModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 w-full max-w-md space-y-4">
+            <h3 className="text-lg font-bold text-white">Novo Tópico do Edital</h3>
+            <input
+              type="text"
+              placeholder="Ex: Prisão Temporária (Lei 7.960/89)"
+              value={newTopicTitle}
+              onChange={(e) => setNewTopicTitle(e.target.value)}
+              className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2 text-sm text-white"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setNewTopicModal(null)}
+                className="px-4 py-2 rounded-xl bg-[#1E293B] text-slate-300 text-sm"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={addTopic}
+                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold"
+              >
+                Adicionar
+              </button>
             </div>
           </div>
         </div>

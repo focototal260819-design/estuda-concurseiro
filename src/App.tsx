@@ -515,6 +515,8 @@ export default function App() {
   const [timerMode, setTimerMode] = useState('stopwatch'); // 'stopwatch' | 'pomodoro'
   const [pomodoroWorkMin, setPomodoroWorkMin] = useState(50);
   const [pomodoroBreakMin, setPomodoroBreakMin] = useState(10);
+  const [pomodoroPhase, setPomodoroPhase] = useState('focus'); // 'focus' | 'break' | 'longBreak'
+  const [pomodoroCyclesDone, setPomodoroCyclesDone] = useState(0);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState('Direito Penal');
@@ -985,18 +987,59 @@ export default function App() {
   useEffect(() => {
     if (isRunning) {
       intervalRef.current = setInterval(() => {
-        setTimerSeconds((prev) => (timerMode === 'stopwatch' ? prev + 1 : Math.max(0, prev - 1)));
+        setTimerSeconds((prev) => {
+          if (timerMode === 'stopwatch') return prev + 1;
+          if (prev > 1) return prev - 1;
+
+          // Transição automática do Pomodoro
+          if (pomodoroPhase === 'focus') {
+            const nextCycles = pomodoroCyclesDone + 1;
+            setPomodoroCyclesDone(nextCycles);
+            if (nextCycles % 4 === 0) {
+              setPomodoroPhase('longBreak');
+              notify('4 ciclos concluídos! Descanso longo de 15 minutos liberado.');
+              return 15 * 60;
+            }
+            setPomodoroPhase('break');
+            notify(`Foco concluído! Pausa de ${pomodoroBreakMin} minutos.`);
+            return pomodoroBreakMin * 60;
+          }
+
+          setPomodoroPhase('focus');
+          notify('Pausa encerrada! Hora de voltar ao foco.');
+          return pomodoroWorkMin * 60;
+        });
       }, 1000);
     } else if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
     return () => clearInterval(intervalRef.current);
-  }, [isRunning, timerMode]);
+  }, [isRunning, timerMode, pomodoroPhase, pomodoroCyclesDone, pomodoroBreakMin, pomodoroWorkMin]);
 
   const handleSwitchTimerMode = (mode) => {
     setIsRunning(false);
     setTimerMode(mode);
+    setPomodoroPhase('focus');
     setTimerSeconds(mode === 'pomodoro' ? pomodoroWorkMin * 60 : 0);
+  };
+
+  const applyPomodoroPreset = (workMin, breakMin) => {
+    setIsRunning(false);
+    setTimerMode('pomodoro');
+    setPomodoroWorkMin(workMin);
+    setPomodoroBreakMin(breakMin);
+    setPomodoroPhase('focus');
+    setTimerSeconds(workMin * 60);
+    notify(`Pomodoro configurado para ${workMin}/${breakMin} min.`);
+  };
+
+  const startPomodoroPhase = (phase) => {
+    setIsRunning(false);
+    setTimerMode('pomodoro');
+    setPomodoroPhase(phase);
+    if (phase === 'focus') setTimerSeconds(pomodoroWorkMin * 60);
+    else if (phase === 'break') setTimerSeconds(pomodoroBreakMin * 60);
+    else setTimerSeconds(15 * 60);
   };
 
   const startTimerForSubject = (subjectName) => {
@@ -1859,6 +1902,211 @@ export default function App() {
                 <div>
                   <h2 className="text-2xl font-bold text-white">Cronômetro de Estudos</h2>
                   <p className="text-sm text-slate-400 mt-1">Registre suas horas líquidas e atualize o ciclo e ranking automaticamente.</p>
+                </div>
+              </div>
+
+              {/* Relógio Cronômetro / Pomodoro */}
+              <div className="bg-[#131B2B] border border-[#1E293B] rounded-3xl p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex flex-wrap gap-2 bg-[#0B0F19] border border-[#1E293B] p-1.5 rounded-2xl w-fit">
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchTimerMode('stopwatch')}
+                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                        timerMode === 'stopwatch' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Cronômetro Livre
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchTimerMode('pomodoro')}
+                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                        timerMode === 'pomodoro' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Pomodoro ({pomodoroWorkMin}/{pomodoroBreakMin})
+                    </button>
+                  </div>
+
+                  {timerMode === 'pomodoro' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => applyPomodoroPreset(50, 10)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                          pomodoroWorkMin === 50 && pomodoroBreakMin === 10
+                            ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                            : 'bg-[#0B0F19] border-[#1E293B] text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        50 / 10 min
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyPomodoroPreset(25, 5)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                          pomodoroWorkMin === 25 && pomodoroBreakMin === 5
+                            ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                            : 'bg-[#0B0F19] border-[#1E293B] text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        25 / 5 min
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startPomodoroPhase('longBreak')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                          pomodoroPhase === 'longBreak'
+                            ? 'bg-amber-500/20 border-amber-500 text-amber-300'
+                            : 'bg-[#0B0F19] border-[#1E293B] text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        Descanso 15 min
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-center py-4 space-y-2">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B0F19] border border-[#1E293B] text-xs font-semibold text-slate-300">
+                    <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                    {timerMode === 'stopwatch'
+                      ? isRunning ? 'CRONÔMETRO RODANDO' : 'PAUSADO'
+                      : pomodoroPhase === 'focus'
+                        ? `FOCO • Ciclo ${(pomodoroCyclesDone % 4) + 1}/4`
+                        : pomodoroPhase === 'longBreak'
+                          ? 'DESCANSO LONGO (15 MIN)'
+                          : `PAUSA CURTA (${pomodoroBreakMin} MIN)`}
+                  </div>
+                  <div className="text-5xl sm:text-7xl font-black tracking-wider text-white font-mono">
+                    {formatDuration(timerSeconds)}
+                  </div>
+                  {timerMode === 'pomodoro' && (
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      {[0, 1, 2, 3].map((dot) => (
+                        <span
+                          key={dot}
+                          className={`w-3 h-3 rounded-full ${
+                            dot < pomodoroCyclesDone % 4 ? 'bg-emerald-400' : 'bg-[#1E293B]'
+                          }`}
+                        />
+                      ))}
+                      <span className="text-xs text-slate-400 ml-1">
+                        {pomodoroCyclesDone} ciclos concluídos (descanso de 15m a cada 4)
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">Disciplina</label>
+                    <select
+                      value={selectedSubject}
+                      onChange={(e) => setSelectedSubject(e.target.value)}
+                      className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500"
+                    >
+                      {subjects.map((s) => (
+                        <option key={s.id} value={s.name}>{s.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">Assunto / Tópico</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Art. 9º do CPM"
+                      value={selectedTopic}
+                      onChange={(e) => setSelectedTopic(e.target.value)}
+                      className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">Modalidade</label>
+                    <select
+                      value={studyType}
+                      onChange={(e) => setStudyType(e.target.value)}
+                      className="w-full bg-[#0B0F19] border border-[#1E293B] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500"
+                    >
+                      <option value="Teoria">Teoria</option>
+                      <option value="Questões">Questões</option>
+                      <option value="Revisão/Anki">Revisão/Anki</option>
+                      <option value="Redação">Redação</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsRunning((prev) => !prev)}
+                    className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center gap-2 shadow-lg shadow-blue-600/20"
+                  >
+                    {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    {isRunning ? 'Pausar' : 'Iniciar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenSaveSession}
+                    className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm flex items-center gap-2 shadow-lg shadow-emerald-600/20"
+                  >
+                    <Save className="w-4 h-4" /> Salvar Sessão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRunning(false);
+                      setTimerSeconds(timerMode === 'pomodoro' ? pomodoroWorkMin * 60 : 0);
+                    }}
+                    className="px-5 py-3 rounded-xl bg-[#1E293B] hover:bg-slate-700 text-slate-200 font-semibold text-sm flex items-center gap-2"
+                  >
+                    <RotateCcw className="w-4 h-4" /> Zerar
+                  </button>
+                </div>
+              </div>
+
+              {/* Deck Rápido de Execução */}
+              <div className="bg-[#131B2B] border border-[#1E293B] rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-white text-sm">Deck Rápido</h3>
+                    <p className="text-xs text-slate-400">Atalhos para alternar ritmo ou pular direto para o planejamento e edital.</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => applyPomodoroPreset(25, 5)}
+                    className="p-3.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] hover:border-emerald-500/50 text-left transition-all"
+                  >
+                    <p className="text-xs font-bold text-emerald-400">POMODORO 25/5</p>
+                    <p className="text-xs text-slate-300 mt-0.5">4 ciclos + descanso 15m</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPomodoroPreset(50, 10)}
+                    className="p-3.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] hover:border-blue-500/50 text-left transition-all"
+                  >
+                    <p className="text-xs font-bold text-blue-400">POMODORO 50/10</p>
+                    <p className="text-xs text-slate-300 mt-0.5">Bloco longo de revisão</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('planejamento')}
+                    className="p-3.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] hover:border-amber-500/50 text-left transition-all"
+                  >
+                    <p className="text-xs font-bold text-amber-400">CICLO & CRONOGRAMA</p>
+                    <p className="text-xs text-slate-300 mt-0.5">Ver próxima matéria</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('edital')}
+                    className="p-3.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] hover:border-purple-500/50 text-left transition-all"
+                  >
+                    <p className="text-xs font-bold text-purple-400">EDITAL VERTICAL</p>
+                    <p className="text-xs text-slate-300 mt-0.5">Marcar tópicos e PDF</p>
+                  </button>
                 </div>
               </div>
 
